@@ -16,7 +16,7 @@ Site statique HTML/CSS déployé sur Cloudflare Pages.
 .
 ├── index.html              # Page principale (source)
 ├── mentions-legales.html   # Mentions légales (source)
-├── 404.html                # Page d'erreur (chemins absolus obligatoires)
+├── 404.html                # Page d'erreur + mini-jeu (chemins absolus obligatoires)
 ├── assets/
 │   ├── input.css           # Point d'entrée Tailwind : @font-face + socle a11y
 │   ├── output.css          # CSS généré (ne pas éditer manuellement)
