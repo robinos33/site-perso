@@ -60,13 +60,13 @@
       <div class="p-5 md:p-8 min-w-0">
         <p class="font-mono text-[11px] uppercase tracking-[.11em] text-blue mb-3">Tant que vous êtes là</p>
         <h2 id="jeu-titre" class="font-display font-extrabold text-2xl md:text-3xl leading-tight tracking-tighter mb-6">
-          Qui veut gagner des <span class="hl-amber">commits</span> ?
+          Qui veut gagner des <span class="hl-amber">tokens</span> ?
         </h2>
 
         <div id="vue-intro">
           <p class="text-ink-2 leading-relaxed mb-4 max-w-xl">
             Dix questions de dev, de plus en plus tordues, pour atteindre le million.
-            Une erreur, et vous retombez à votre dernier push. Vous pouvez aussi partir avant.
+            Une erreur, et vous retombez à votre dernier checkpoint. Vous pouvez aussi partir avant.
           </p>
           <p class="text-ink-2 leading-relaxed mb-8 max-w-xl">
             Trois jokers, utilisables une fois chacun. Pas de chrono.
@@ -118,7 +118,7 @@
 
       <!-- Échelle des gains. Sur mobile, la progression affichée au-dessus de la question suffit. -->
       <div class="hidden lg:block border-l border-ink bg-paper-alt p-6">
-        <h3 class="font-mono text-[11px] uppercase tracking-[.11em] text-ink-2 mb-4">Commits</h3>
+        <h3 class="font-mono text-[11px] uppercase tracking-[.11em] text-ink-2 mb-4">Tokens</h3>
         <ol id="echelle" reversed class="graphe"></ol>
       </div>
     </section>
@@ -146,7 +146,7 @@
   <script>
     'use strict';
 
-    // ── Mini-jeu : « Qui veut gagner des commits ? » ─────────────────────────
+    // ── Mini-jeu : « Qui veut gagner des tokens ? » ─────────────────────────
     // Oui, les réponses sont dans le code source. Lire le code, c'est le métier.
     (() => {
       const GAINS = [100, 500, 1500, 5000, 12000, 36000, 100000, 250000, 500000, 1000000];
@@ -167,7 +167,7 @@
             info: 'La cascade décide quelle règle l\'emporte quand plusieurs visent le même élément.' },
           { q: 'Quelle commande Git enregistre les changements indexés dans l\'historique local ?',
             r: ['`git commit`', '`git push`', '`git fetch`', '`git status`'],
-            canard: 'C\'est exactement ce que vous essayez de gagner.',
+            canard: 'On le fait souvent le vendredi à 18 h, avec le message « wip ».',
             info: '`git push`, lui, envoie ensuite ces commits vers un dépôt distant.' },
         ],
         [
@@ -300,7 +300,7 @@
 
       const $ = (id) => document.getElementById(id);
       const nombre = (n) => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
-      const commits = (n) => `${nombre(n)}${n >= 1e6 ? ' de' : ''} commits`;
+      const tokens = (n) => `${nombre(n)}${n >= 1e6 ? ' de' : ''} tokens`;
       const hasard = (n) => Math.floor(Math.random() * n);
       const jokers = [...document.querySelectorAll('[data-joker]')];
       const sansAnimation = matchMedia('(prefers-reduced-motion: reduce)');
@@ -349,10 +349,10 @@
           }
           li.append(nombre(gain));
           if (PALIERS.includes(i)) {
-            const push = document.createElement('span');
-            push.className = 'text-[11px] uppercase tracking-[.11em] text-blue ml-auto';
-            push.textContent = 'push';
-            li.append(push);
+            const checkpoint = document.createElement('span');
+            checkpoint.className = 'text-[11px] uppercase tracking-[.11em] text-blue ml-auto';
+            checkpoint.textContent = 'checkpoint';
+            li.append(checkpoint);
           }
           return li;
         }).reverse());
@@ -368,7 +368,7 @@
       function poser() {
         const { q, r } = question();
         verrou = false;
-        $('progression').textContent = `Question ${niveau + 1} sur ${GAINS.length} · ${commits(GAINS[niveau])}`;
+        $('progression').textContent = `Question ${niveau + 1} sur ${GAINS.length} · ${tokens(GAINS[niveau])}`;
         ecrire($('question'), q);
 
         $('reponses').replaceChildren(...melanger(r.map((texte, i) => {
@@ -399,7 +399,7 @@
         $('btn-valider').hidden = false;
         $('btn-valider').textContent = 'C\'est mon dernier mot';
         $('btn-partir').hidden = niveau === 0;
-        if (niveau > 0) $('btn-partir').textContent = `Partir avec ${commits(GAINS[niveau - 1])}`;
+        if (niveau > 0) $('btn-partir').textContent = `Partir avec ${tokens(GAINS[niveau - 1])}`;
 
         dessinerEchelle(niveau, niveau);
         montrer('vue-question');
@@ -455,7 +455,7 @@
         $('champ').disabled = true;
         for (const joker of jokers) joker.disabled = true;
         $('btn-partir').hidden = true;
-        $('btn-valider').textContent = 'Compilation en cours…';
+        $('btn-valider').textContent = 'Réflexion en cours…';
         setTimeout(() => reveler(choix), sansAnimation.matches ? 0 : SUSPENSE_MS);
       }
 
@@ -467,7 +467,7 @@
 
         $('verdict').className = `mt-5 p-5 border ${gagne ? 'bg-ok-bg border-ok text-ok' : 'bg-error-bg border-error text-error'}`;
         if (gagne) {
-          $('verdict-titre').textContent = `Bonne réponse : ${commits(GAINS[niveau])}.`;
+          $('verdict-titre').textContent = `Bonne réponse : ${tokens(GAINS[niveau])}.`;
         } else {
           ecrire($('verdict-titre'), `Mauvaise réponse. Il fallait choisir : ${question().r[0]}`);
         }
@@ -494,15 +494,15 @@
         const palier = PALIERS.filter((i) => i < niveau).pop();
         const garde = palier === undefined ? 0 : GAINS[palier];
         const fins = {
-          million: ['1\u00a0000\u00a0000 de commits. Et sans squash.',
+          million: ['1\u00a0000\u00a0000 de tokens. De quoi renommer une variable.',
             'Dix sur dix. Vous n\'avez toujours pas trouvé votre page, mais quelle carrière.'],
-          depart: [`Vous repartez avec ${commits(GAINS[niveau - 1] ?? 0)}.`,
+          depart: [`Vous repartez avec ${tokens(GAINS[niveau - 1] ?? 0)}.`,
             'Savoir quand s\'arrêter, c\'est aussi une compétence d\'ingénieur.'],
           erreur: garde
-            ? [`git reset --hard : il vous reste ${commits(garde)}.`,
-              'Vous revenez à votre dernier push. Le reste n\'existait que sur votre machine.']
-            : ['git reset --hard : il vous reste 0 commit.',
-              'Rien n\'avait été poussé. Ça arrive à tout le monde, une fois.'],
+            ? [`Contexte perdu : il vous reste ${tokens(garde)}.`,
+              'Vous revenez à votre dernier checkpoint. Le reste a été compacté, sans résumé.']
+            : ['Contexte perdu : il vous reste 0 token.',
+              'Aucun checkpoint atteint. Il va falloir réfléchir sans assistance.'],
         };
         [$('fin-titre').textContent, $('fin-texte').textContent] = fins[issue];
         dessinerEchelle(issue === 'million' ? GAINS.length : issue === 'depart' ? niveau : (palier ?? -1) + 1, -1);
