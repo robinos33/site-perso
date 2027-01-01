@@ -16,6 +16,7 @@ Site statique HTML/CSS déployé sur Cloudflare Pages.
 .
 ├── index.html              # Page principale (source)
 ├── mentions-legales.html   # Mentions légales (source)
+├── 404.html                # Page d'erreur (chemins absolus obligatoires)
 ├── assets/
 │   ├── input.css           # Point d'entrée Tailwind : @font-face + socle a11y
 │   ├── output.css          # CSS généré (ne pas éditer manuellement)
@@ -82,7 +83,8 @@ En développement, on garde le `<link>` pour profiter du hot-reload de Tailwind.
 Dans `input.css`, les `@font-face` pointent vers `fonts/…`, un chemin relatif à
 `assets/output.css` — correct en développement. Une fois le CSS inliné dans le
 `<head>`, ces URLs deviennent relatives au document HTML : `build.mjs` les
-réécrit donc en `assets/fonts/…`. Sans cette étape, les polices renvoient un
+réécrit donc en `/assets/fonts/…` (absolu, car `404.html` est servie à toute
+profondeur d'URL). Sans cette étape, les polices renvoient un
 404 en production et le navigateur retombe silencieusement sur `system-ui`.
 Le script échoue explicitement si plus aucun chemin n'est réécrit.
 

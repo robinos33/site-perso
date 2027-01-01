@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="robots" content="noindex" />
+
+  <title>Page introuvable — Robin Aldasoro</title>
+
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/bricolage-grotesque-600-800.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/ibm-plex-sans-400-600.woff2" crossorigin />
+
+  <link rel="stylesheet" href="/assets/output.css" />
+</head>
+<body class="bg-paper text-ink font-body antialiased selection:bg-amber selection:text-ink">
+
+  <a href="#contenu-principal" class="skip-link">Aller au contenu principal</a>
+
+  <!-- Navigation -->
+  <header>
+    <nav class="fixed top-0 w-full z-50 bg-paper border-b border-ink" aria-label="Navigation principale">
+      <div class="flex justify-between items-center gap-6 px-5 md:px-10 py-3">
+        <a href="/" class="font-display font-extrabold text-lg tracking-tighter text-ink">
+          Robin Aldasoro
+        </a>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-blue transition-colors"
+        >
+          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-arrow-left" /></svg>
+          Retour au site
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="contenu-principal" tabindex="-1" class="pt-28 pb-20 px-5 md:px-10 max-w-3xl mx-auto min-h-[75vh]">
+
+    <p class="font-mono text-[11px] uppercase tracking-[.11em] text-ink-2 mb-6">Erreur 404</p>
+
+    <h1 class="font-display font-extrabold text-4xl md:text-5xl leading-[.98] tracking-tightest mb-8">
+      Page introuvable
+    </h1>
+
+    <p class="text-ink-2 leading-relaxed mb-8">
+      Cette adresse n'existe pas, ou n'existe plus.
+    </p>
+
+    <a href="/" class="inline-flex bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors">
+      Revenir à l'accueil
+    </a>
+
+  </main>
+
+  <footer class="bg-ink text-paper px-5 md:px-10 py-10">
+    <p class="font-mono text-[11px] uppercase tracking-[.14em] text-paper/60 text-center">
+      © <span id="current-year">2025</span> Robin Aldasoro
+    </p>
+  </footer>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 12H5M11 18l-6-6 6-6" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <script>
+    document.getElementById('current-year').textContent = new Date().getFullYear();
+  </script>
+
+</body>
+</html>

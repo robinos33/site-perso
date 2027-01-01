@@ -34,12 +34,13 @@ let css = readFileSync('./assets/output.css', 'utf8');
  * Dans input.css les @font-face pointent vers `fonts/…`, un chemin relatif à
  * assets/output.css — correct en développement, où le CSS est chargé via
  * <link> depuis assets/. Une fois le CSS inliné dans le <head>, les URLs
- * deviennent relatives au document HTML, à la racine : il faut donc les
- * préfixer par `assets/`. Sans cette étape, les polices renvoient un 404 en
+ * deviennent relatives au document HTML : il faut donc les préfixer par
+ * `/assets/`. Le chemin est absolu car 404.html est servie à n'importe quelle
+ * profondeur d'URL (/a/b/c). Sans cette étape, les polices renvoient un 404 en
  * production et le navigateur retombe silencieusement sur system-ui.
  */
 const before = css;
-css = css.replace(/url\((['"]?)fonts\//g, 'url($1assets/fonts/');
+css = css.replace(/url\((['"]?)fonts\//g, 'url($1/assets/fonts/');
 if (css === before) {
   throw new Error(
     "Aucun chemin de police réécrit : les @font-face de input.css ont dû " +
@@ -50,10 +51,10 @@ if (css === before) {
 
 const inlined = `<style>${css}</style>`;
 
-for (const file of ['index.html', 'mentions-legales.html']) {
+for (const file of ['index.html', 'mentions-legales.html', '404.html']) {
   const html = readFileSync(file, 'utf8');
   const result = html.replace(
-    /<link rel="stylesheet" href="assets\/output\.css" \/>/,
+    /<link rel="stylesheet" href="\/?assets\/output\.css" \/>/,
     inlined
   );
   if (result === html) {
