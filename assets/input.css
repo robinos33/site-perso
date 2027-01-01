@@ -127,6 +127,60 @@
     );
   }
 
+  /* ── Mini-jeu de la page 404 ─────────────────────────────────────────────
+     Les états (coché, éliminé, juste, faux) viennent du DOM ; aucun ne repose
+     sur la couleur seule : lettre inversée, texte barré, mention écrite. */
+  #jeu[hidden], #jeu [hidden] { display: none; }
+  #jeu, #enonce { scroll-margin-top: 5rem; }
+
+  .joker {
+    @apply border border-ink-2 px-3 py-2 font-mono text-xs transition-colors;
+  }
+  .joker:enabled:hover { @apply border-blue bg-paper; }
+  .joker:disabled { @apply border-rule line-through text-ink-2; }
+
+  .reponse {
+    @apply relative flex items-center gap-3 border border-ink p-3 cursor-pointer transition-colors;
+  }
+  .reponse:hover { @apply bg-paper; }
+  .reponse .lettre {
+    @apply grid place-items-center shrink-0 w-8 h-8 border border-ink font-mono text-sm;
+  }
+  .reponse:has(:checked) { @apply bg-ink text-paper; }
+  .reponse:has(:checked) .lettre { @apply bg-amber text-ink border-amber; }
+  .reponse:has(:focus-visible) {
+    outline: 2px solid theme('colors.blue');
+    outline-offset: 3px;
+  }
+  .reponse:has(:disabled) { @apply cursor-default; }
+  /* `[disabled]` vise les réponses écartées une à une par le joker, et non
+     celles figées par le <fieldset disabled> pendant la validation. */
+  .reponse:has([disabled]) { @apply bg-transparent border-rule text-ink-2 line-through; }
+  .reponse:has([disabled]) .lettre { @apply border-rule; }
+  .reponse[data-etat='juste'] { @apply bg-ok-bg border-ok text-ok; }
+  .reponse[data-etat='juste'] .lettre { @apply bg-ok border-ok text-white; }
+  .reponse[data-etat='faux'] { @apply bg-error-bg border-error text-error line-through; }
+  .reponse[data-etat='faux'] .lettre { @apply bg-error border-error text-white; }
+
+  /* Échelle des gains, dessinée comme une branche Git. */
+  .graphe > li {
+    @apply relative flex items-center pl-7 pr-2 py-1.5 font-mono text-sm text-ink-2;
+  }
+  .graphe > li::before {
+    content: '';
+    @apply absolute left-[11px] inset-y-0 w-px bg-ink;
+  }
+  .graphe > li:first-child::before { top: 50%; }
+  .graphe > li:last-child::before { bottom: 50%; }
+  .graphe > li::after {
+    content: '';
+    @apply absolute left-[6px] top-1/2 w-[11px] h-[11px] -translate-y-1/2 rounded-full border border-ink bg-paper-alt;
+  }
+  .graphe > li[data-etat='acquis'] { @apply text-ink; }
+  .graphe > li[data-etat='acquis']::after { @apply bg-blue border-blue; }
+  .graphe > li[data-etat='courant'] { @apply bg-white text-ink font-medium; }
+  .graphe > li[data-etat='courant']::after { @apply bg-amber; }
+
   /* Pulsations du schéma d'orchestration (section IA agentique) */
   .flow-pulse {
     stroke-dasharray: 5 90;

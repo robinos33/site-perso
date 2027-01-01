@@ -35,7 +35,7 @@
     </nav>
   </header>
 
-  <main id="contenu-principal" tabindex="-1" class="pt-28 pb-20 px-5 md:px-10 max-w-3xl mx-auto min-h-[75vh]">
+  <main id="contenu-principal" tabindex="-1" class="pt-28 pb-20 px-5 md:px-10 max-w-6xl mx-auto min-h-[75vh]">
 
     <p class="font-mono text-[11px] uppercase tracking-[.11em] text-ink-2 mb-6">Erreur 404</p>
 
@@ -50,6 +50,78 @@
     <a href="/" class="inline-flex bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors">
       Revenir à l'accueil
     </a>
+
+    <!--
+      Mini-jeu, façon jeu télévisé à paliers. Masqué sans JavaScript : la page
+      d'erreur garde alors son seul rôle utile, ramener à l'accueil.
+      Les trois vues (intro, question, fin) sont permutées par le script.
+    -->
+    <section id="jeu" hidden class="mt-16 border border-ink bg-white lg:grid lg:grid-cols-[1fr_15rem]" aria-labelledby="jeu-titre">
+      <div class="p-5 md:p-8 min-w-0">
+        <p class="font-mono text-[11px] uppercase tracking-[.11em] text-blue mb-3">Tant que vous êtes là</p>
+        <h2 id="jeu-titre" class="font-display font-extrabold text-2xl md:text-3xl leading-tight tracking-tighter mb-6">
+          Qui veut gagner des <span class="hl-amber">tokens</span> ?
+        </h2>
+
+        <div id="vue-intro">
+          <p class="text-ink-2 leading-relaxed mb-4 max-w-xl">
+            Dix questions de dev, de plus en plus tordues, pour atteindre le million.
+            Une erreur, et vous retombez à votre dernier checkpoint. Vous pouvez aussi partir avant.
+          </p>
+          <p class="text-ink-2 leading-relaxed mb-8 max-w-xl">
+            Trois jokers, utilisables une fois chacun. Pas de chrono.
+          </p>
+          <button type="button" id="btn-jouer" class="bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors">
+            Lancer la partie
+          </button>
+        </div>
+
+        <form id="vue-question" hidden>
+          <fieldset id="champ" class="min-w-0">
+            <legend id="enonce" tabindex="-1" class="w-full bg-blue text-white p-5 md:p-6 mb-4">
+              <span id="progression" class="block font-mono text-[11px] uppercase tracking-[.11em] mb-3"></span>
+              <span id="question" class="block font-display font-bold text-xl md:text-2xl leading-snug"></span>
+            </legend>
+            <div id="reponses" class="grid md:grid-cols-2 gap-3"></div>
+          </fieldset>
+
+          <div id="jokers" class="flex flex-wrap gap-2 mt-5" role="group" aria-label="Jokers">
+            <button type="button" data-joker="bisect" class="joker">git bisect <span class="text-ink-2">· 50:50</span></button>
+            <button type="button" data-joker="canard" class="joker">Canard <span class="text-ink-2">· un indice</span></button>
+            <button type="button" data-joker="forum" class="joker">Stack Overflow <span class="text-ink-2">· l'avis du public</span></button>
+          </div>
+          <p id="indice" role="status" class="mt-4 text-ink-2 leading-relaxed empty:hidden"></p>
+
+          <div id="verdict" hidden class="mt-5 p-5 border">
+            <p id="verdict-titre" class="font-display font-bold text-lg mb-1"></p>
+            <p id="verdict-texte" class="leading-relaxed"></p>
+          </div>
+
+          <div class="flex flex-wrap gap-3 mt-6">
+            <button type="submit" id="btn-valider" class="bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors">
+              C'est mon dernier mot
+            </button>
+            <button type="button" id="btn-suite" hidden aria-describedby="verdict" class="bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors"></button>
+            <button type="button" id="btn-partir" hidden class="border border-ink px-6 py-3.5 font-medium hover:bg-ink hover:text-paper transition-colors"></button>
+          </div>
+        </form>
+
+        <div id="vue-fin" hidden>
+          <h3 id="fin-titre" tabindex="-1" class="font-display font-bold text-xl md:text-2xl tracking-tighter mb-3"></h3>
+          <p id="fin-texte" class="text-ink-2 leading-relaxed mb-8 max-w-xl"></p>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" id="btn-rejouer" class="bg-blue text-white px-6 py-3.5 font-medium hover:bg-blue-deep transition-colors">Rejouer</button>
+            <a href="/" class="border border-ink px-6 py-3.5 font-medium hover:bg-ink hover:text-paper transition-colors">Revenir à l'accueil</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Échelle des gains. Sur mobile, la progression affichée au-dessus de la question suffit. -->
+      <div class="hidden lg:block border-l border-ink bg-paper-alt p-6">
+        <h3 class="font-mono text-[11px] uppercase tracking-[.11em] text-ink-2 mb-4">Tokens</h3>
+        <ol id="echelle" reversed class="graphe"></ol>
+      </div>
+    </section>
 
   </main>
 
@@ -69,6 +141,385 @@
 
   <script>
     document.getElementById('current-year').textContent = new Date().getFullYear();
+  </script>
+
+  <script>
+    'use strict';
+
+    // ── Mini-jeu : « Qui veut gagner des tokens ? » ─────────────────────────
+    // Oui, les réponses sont dans le code source. Lire le code, c'est le métier.
+    (() => {
+      const GAINS = [100, 500, 1500, 5000, 12000, 36000, 100000, 250000, 500000, 1000000];
+      const PALIERS = [2, 6]; // index des gains conservés en cas d'erreur
+      const SUSPENSE_MS = 1100;
+
+      // Un tableau par niveau. `r[0]` est toujours la bonne réponse : l'ordre
+      // est mélangé à l'affichage. Le texte entre `accents graves` passe en <code>.
+      const QUESTIONS = [
+        [
+          { q: 'Que signifie le code HTTP 404 ?',
+            r: ['Ressource introuvable', 'Accès interdit', 'Erreur interne du serveur', 'Redirection permanente'],
+            canard: 'Regardez le titre de cette page.',
+            info: 'Vous étiez aux premières loges.' },
+          { q: 'Que veut dire CSS ?',
+            r: ['Cascading Style Sheets', 'Creative Style System', 'Computed Screen Styles', 'Centrer Sans Souffrir'],
+            canard: 'Pensez à une chute d\'eau.',
+            info: 'La cascade décide quelle règle l\'emporte quand plusieurs visent le même élément.' },
+          { q: 'Quelle commande Git enregistre les changements indexés dans l\'historique local ?',
+            r: ['`git commit`', '`git push`', '`git fetch`', '`git status`'],
+            canard: 'On le fait souvent le vendredi à 18 h, avec le message « wip ».',
+            info: '`git push`, lui, envoie ensuite ces commits vers un dépôt distant.' },
+        ],
+        [
+          { q: 'Quel port HTTPS utilise-t-il par défaut ?',
+            r: ['443', '80', '22', '8080'],
+            canard: 'Le 80, c\'est pour HTTP sans le S.',
+            info: 'Le 22 est celui de SSH, et le 8080 celui de votre serveur de dev.' },
+          { q: 'À quoi sert `git blame` ?',
+            r: ['À voir qui a modifié chaque ligne en dernier', 'À signaler un bug à un collègue', 'À annuler le commit d\'un autre', 'À bloquer un contributeur'],
+            canard: 'On le lance pour trouver un coupable. C\'est souvent soi-même.',
+            info: 'Il affiche aussi le commit et la date, ce qui est plus utile que le coupable.' },
+          { q: 'Quel élément HTML porte le titre de premier niveau dans le contenu d\'une page ?',
+            r: ['`<h1>`', '`<head>`', '`<header>`', '`<big>`'],
+            canard: 'Premier niveau. Premier. Un.',
+            info: '`<head>` contient les métadonnées, et `<header>` un en-tête qui n\'est pas forcément un titre.' },
+        ],
+        [
+          { q: 'Que répond un serveur avec le code HTTP 418 ?',
+            r: ['Je suis une théière', 'Trop de requêtes', 'Contenu supprimé', 'Délai dépassé'],
+            canard: 'La réponse la plus absurde est parfois la bonne.',
+            info: 'C\'était un poisson d\'avril. Le code est toujours là.' },
+          { q: 'Quelle commande annule un commit en créant un nouveau commit inverse ?',
+            r: ['`git revert`', '`git reset`', '`git restore`', '`git rebase`'],
+            canard: 'Celle qu\'on peut utiliser sans risque sur une branche partagée.',
+            info: 'L\'historique existant n\'est pas réécrit, donc personne ne vous en voudra.' },
+          { q: 'En SQL, quelle clause filtre les groupes formés par `GROUP BY` ?',
+            r: ['`HAVING`', '`WHERE`', '`ORDER BY`', '`DISTINCT`'],
+            canard: '`WHERE` passe avant le regroupement. Il vous faut celle qui passe après.',
+            info: '`WHERE` filtre les lignes avant le regroupement, `HAVING` filtre les groupes après.' },
+        ],
+        [
+          { q: 'En JavaScript, que vaut `typeof null` ?',
+            r: ['`"object"`', '`"null"`', '`"undefined"`', '`"number"`'],
+            canard: 'Ce n\'est pas logique. C\'est du JavaScript.',
+            info: 'Un bug de la toute première version, conservé pour ne pas casser le web.' },
+          { q: 'En JavaScript, que vaut `NaN === NaN` ?',
+            r: ['`false`', '`true`', '`undefined`', '`TypeError`'],
+            canard: 'Cette valeur a un problème d\'identité.',
+            info: 'La norme IEEE 754 veut que NaN ne soit égal à rien. Pour le détecter : `Number.isNaN()`.' },
+          { q: 'Que désigne le O de SOLID ?',
+            r: ['Open/closed', 'Object-oriented', 'Observer', 'Overengineering'],
+            canard: 'Un principe qui est à la fois une chose et son contraire.',
+            info: 'Ouvert à l\'extension, fermé à la modification.' },
+        ],
+        [
+          { q: 'Laquelle de ces méthodes HTTP n\'est pas idempotente ?',
+            r: ['`POST`', '`PUT`', '`DELETE`', '`GET`'],
+            canard: 'Celle qui vous fait payer deux fois si vous double-cliquez.',
+            info: 'Répéter un `PUT` ou un `DELETE` laisse le serveur dans le même état. Pas un `POST`.' },
+          { q: 'Quelle commande aide à retrouver un commit perdu après un `git reset --hard` ?',
+            r: ['`git reflog`', '`git stash`', '`git clean`', '`git diff`'],
+            canard: 'Git tient un journal de tous les déplacements de HEAD.',
+            info: 'Un commit orphelin reste récupérable un moment. Des changements jamais commités, non.' },
+          { q: 'Qui empêche un script de lire une réponse cross-origin non autorisée par CORS ?',
+            r: ['Le navigateur', 'Le serveur', 'Le DNS', 'Le pare-feu'],
+            canard: 'Avec `curl`, curieusement, ça marche toujours.',
+            info: 'Le serveur annonce la règle dans ses en-têtes, le navigateur l\'applique.' },
+        ],
+        [
+          { q: 'En JavaScript, que renvoie `[10, 9, 1].sort()` ?',
+            r: ['`[1, 10, 9]`', '`[1, 9, 10]`', '`[10, 9, 1]`', '`TypeError`'],
+            canard: 'Rangez-les comme dans un dictionnaire.',
+            info: 'Sans comparateur, `sort()` compare les éléments comme des chaînes.' },
+          { q: 'Vous êtes authentifié, mais sans les droits nécessaires. Quel code HTTP est prévu pour ça ?',
+            r: ['403', '401', '407', '409'],
+            canard: 'Le 401 veut plutôt dire « qui êtes-vous ? ».',
+            info: 'Malgré son nom, `401 Unauthorized` parle d\'authentification, pas d\'autorisation.' },
+          { q: 'Quelle est la complexité moyenne d\'une recherche dans une table de hachage ?',
+            r: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+            canard: 'Peu importe le nombre d\'éléments, ou presque.',
+            info: 'En moyenne seulement : avec beaucoup de collisions, on peut retomber à O(n).' },
+        ],
+        [
+          { q: 'En JavaScript, que renvoie `["1", "2", "3"].map(parseInt)` ?',
+            r: ['`[1, NaN, NaN]`', '`[1, 2, 3]`', '`[NaN, NaN, NaN]`', '`[1, 2, NaN]`'],
+            canard: '`map` passe plus d\'un argument. `parseInt` en accepte plus d\'un.',
+            info: 'L\'index est pris pour la base : `parseInt("2", 1)` et `parseInt("3", 2)` donnent NaN.' },
+          { q: 'Quel signal la commande `kill` envoie-t-elle par défaut ?',
+            r: ['`SIGTERM`', '`SIGKILL`', '`SIGINT`', '`SIGHUP`'],
+            canard: 'Plus poli qu\'un `kill -9`.',
+            info: 'Le processus peut l\'intercepter et s\'arrêter proprement, contrairement à `SIGKILL`.' },
+          { q: 'Que désigne le P du théorème CAP ?',
+            r: ['Partition tolerance', 'Persistence', 'Performance', 'Parallelism'],
+            canard: 'Que se passe-t-il quand le réseau se coupe en deux ?',
+            info: 'Quand le réseau se coupe, il faut choisir entre cohérence et disponibilité.' },
+        ],
+        [
+          { q: 'En JavaScript, que renvoie `Math.max()` sans argument ?',
+            r: ['`-Infinity`', '`0`', '`Infinity`', '`undefined`'],
+            canard: 'Cherchez l\'élément neutre : tout nombre doit être plus grand que lui.',
+            info: 'Et `Math.min()` renvoie `Infinity`. Le minimum est donc plus grand que le maximum.' },
+          { q: 'En quelle année Git est-il sorti ?',
+            r: ['2005', '1999', '2002', '2008'],
+            canard: 'Après Subversion, avant GitHub.',
+            info: 'Linus Torvalds l\'a écrit quand le noyau Linux a perdu l\'accès gratuit à BitKeeper.' },
+          { q: 'En combien de temps Brendan Eich a-t-il écrit le premier prototype de JavaScript ?',
+            r: ['10 jours', '6 semaines', '3 mois', '1 an'],
+            canard: 'Repensez à `typeof null`. Ça explique des choses.',
+            info: 'C\'était en mai 1995, chez Netscape.' },
+        ],
+        [
+          { q: 'En JavaScript, que vaut l\'expression `[] + {}` ?',
+            r: ['`"[object Object]"`', '`NaN`', '`"undefined"`', '`TypeError`'],
+            canard: 'Les deux côtés deviennent des chaînes. L\'une d\'elles est vide.',
+            info: 'Le tableau vide devient `""`, l\'objet devient `"[object Object]"`, et on concatène.' },
+          { q: 'Quel est le niveau d\'isolation par défaut de PostgreSQL ?',
+            r: ['Read committed', 'Repeatable read', 'Serializable', 'Read uncommitted'],
+            canard: 'Pas le même que MySQL avec InnoDB, qui est en repeatable read.',
+            info: 'Deux lectures dans une même transaction peuvent donc donner deux résultats différents.' },
+          { q: 'Dans le modèle interne de Git, quel objet stocke le contenu d\'un fichier ?',
+            r: ['blob', 'tree', 'commit', 'tag'],
+            canard: 'Son nom sonne comme une créature gluante.',
+            info: 'Le nom du fichier n\'y est pas : il est dans l\'objet `tree` qui le référence.' },
+        ],
+        [
+          { q: 'Quel protocole, publié le 1er avril 1998, a donné naissance au code 418 ?',
+            r: ['HTCPCP', 'IPoAC', 'TEAP', 'BRTP'],
+            canard: 'HTTP, mais avec du café dedans.',
+            info: 'Hyper Text Coffee Pot Control Protocol, RFC 2324. IPoAC, lui, transporte IP par pigeon voyageur.' },
+          { q: 'Quand un timestamp Unix signé sur 32 bits débordera-t-il ?',
+            r: ['Le 19 janvier 2038', 'Le 1er janvier 2038', 'Le 31 décembre 2037', 'Le 7 février 2106'],
+            canard: 'Une puissance de deux tombe rarement pile un jour de l\'an.',
+            info: 'À 03:14:07 UTC. En non signé, on tiendrait jusqu\'au 7 février 2106.' },
+          { q: 'En JavaScript, qu\'affiche `console.log(0.1 + 0.2)` ?',
+            r: ['`0.30000000000000004`', '`0.3`', '`0.30000000000000001`', '`0.29999999999999998`'],
+            canard: 'Un peu trop, et ça finit par un chiffre pair.',
+            info: 'Ni 0,1 ni 0,2 ne s\'écrivent exactement en binaire.' },
+        ],
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const nombre = (n) => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+      const tokens = (n) => `${nombre(n)}${n >= 1e6 ? ' de' : ''} tokens`;
+      const hasard = (n) => Math.floor(Math.random() * n);
+      const jokers = [...document.querySelectorAll('[data-joker]')];
+      const sansAnimation = matchMedia('(prefers-reduced-motion: reduce)');
+
+      // Chaque partie avance d'un cran dans chaque niveau : aucune question ne
+      // revient avant la quatrième. La toute première est toujours la 404.
+      const depart = QUESTIONS.map((niveau, i) => (i === 0 ? 0 : hasard(niveau.length)));
+      let partie = -1;
+      let niveau = 0;
+      let bonne = null;      // <input> de la bonne réponse
+      let verrou = false;    // vrai dès la validation, jusqu'à la question suivante
+
+      const question = () => QUESTIONS[niveau][(depart[niveau] + partie) % QUESTIONS[niveau].length];
+
+      // Texte → nœuds, sans innerHTML : les énoncés contiennent du HTML littéral.
+      function ecrire(cible, texte) {
+        cible.replaceChildren(...texte.split('`').map((bout, i) => {
+          if (i % 2 === 0) return bout;
+          const code = document.createElement('code');
+          code.className = 'font-mono text-[.9em] break-words';
+          code.textContent = bout;
+          return code;
+        }));
+      }
+
+      function melanger(liste) {
+        for (let i = liste.length - 1; i > 0; i--) {
+          const j = hasard(i + 1);
+          [liste[i], liste[j]] = [liste[j], liste[i]];
+        }
+        return liste;
+      }
+
+      function montrer(vue) {
+        for (const id of ['vue-intro', 'vue-question', 'vue-fin']) $(id).hidden = id !== vue;
+      }
+
+      // `acquis` : nombre de questions réussies. `courant` : index en jeu, ou -1.
+      function dessinerEchelle(acquis, courant) {
+        $('echelle').replaceChildren(...GAINS.map((gain, i) => {
+          const li = document.createElement('li');
+          if (i < acquis) li.dataset.etat = 'acquis';
+          if (i === courant) {
+            li.dataset.etat = 'courant';
+            li.setAttribute('aria-current', 'step');
+          }
+          li.append(nombre(gain));
+          if (PALIERS.includes(i)) {
+            const checkpoint = document.createElement('span');
+            checkpoint.className = 'text-[11px] uppercase tracking-[.11em] text-blue ml-auto';
+            checkpoint.textContent = 'checkpoint';
+            li.append(checkpoint);
+          }
+          return li;
+        }).reverse());
+      }
+
+      function demarrer() {
+        partie++;
+        niveau = 0;
+        for (const joker of jokers) joker.dataset.utilise = '';
+        poser();
+      }
+
+      function poser() {
+        const { q, r } = question();
+        verrou = false;
+        $('progression').textContent = `Question ${niveau + 1} sur ${GAINS.length} · ${tokens(GAINS[niveau])}`;
+        ecrire($('question'), q);
+
+        $('reponses').replaceChildren(...melanger(r.map((texte, i) => {
+          const label = document.createElement('label');
+          label.className = 'reponse';
+          const radio = document.createElement('input');
+          Object.assign(radio, { type: 'radio', name: 'reponse', required: true, className: 'sr-only' });
+          if (i === 0) bonne = radio;
+          const contenu = document.createElement('span');
+          contenu.className = 'min-w-0';
+          ecrire(contenu, texte);
+          label.append(radio, contenu);
+          return label;
+        })));
+        [...$('reponses').children].forEach((label, i) => {
+          const lettre = document.createElement('span');
+          lettre.className = 'lettre';
+          lettre.textContent = 'ABCD'[i];
+          label.querySelector('input').after(lettre);
+        });
+
+        $('champ').disabled = false;
+        for (const joker of jokers) joker.disabled = joker.dataset.utilise === 'oui';
+        $('jokers').hidden = false;
+        $('indice').textContent = '';
+        $('verdict').hidden = true;
+        $('btn-suite').hidden = true;
+        $('btn-valider').hidden = false;
+        $('btn-valider').textContent = 'C\'est mon dernier mot';
+        $('btn-partir').hidden = niveau === 0;
+        if (niveau > 0) $('btn-partir').textContent = `Partir avec ${tokens(GAINS[niveau - 1])}`;
+
+        dessinerEchelle(niveau, niveau);
+        montrer('vue-question');
+        $('enonce').focus({ preventScroll: true });
+        // Sur mobile, le bouton « suite » est sous la question : on remonte.
+        if ($('enonce').getBoundingClientRect().top < 80) $('enonce').scrollIntoView();
+      }
+
+      const restantes = () => [...$('reponses').querySelectorAll('input:not(:disabled)')];
+
+      const effets = {
+        bisect() {
+          for (const radio of melanger(restantes().filter((r) => r !== bonne)).slice(0, 2)) {
+            radio.checked = false;
+            radio.disabled = true;
+          }
+          return 'Deux mauvaises réponses écartées.';
+        },
+        canard() {
+          return `Le canard en plastique : « ${question().canard} »`;
+        },
+        // Le public est fiable au début, beaucoup moins à la fin.
+        forum() {
+          const radios = restantes();
+          const poids = radios.map((r) => (r === bonne ? 75 - niveau * 5 : 5 + hasard(25)));
+          const total = poids.reduce((a, b) => a + b);
+          const parts = poids.map((p) => Math.round((p / total) * 100));
+          parts[radios.indexOf(bonne)] += 100 - parts.reduce((a, b) => a + b);
+          radios.forEach((radio, i) => {
+            const votes = document.createElement('span');
+            votes.className = 'font-mono text-sm ml-auto pl-2 shrink-0';
+            votes.textContent = `${parts[i]}\u00a0%`;
+            radio.parentElement.append(votes);
+          });
+          return 'Question fermée pour doublon, mais le public a eu le temps de voter. Il peut se tromper.';
+        },
+      };
+
+      function utiliserJoker(joker) {
+        if (verrou) return;
+        joker.dataset.utilise = 'oui';
+        ecrire($('indice'), effets[joker.dataset.joker]());
+        joker.disabled = true;
+        // Le bouton désactivé perd le focus : on le rend à l'énoncé.
+        $('enonce').focus({ preventScroll: true });
+      }
+
+      function valider(event) {
+        event.preventDefault();
+        if (verrou) return;
+        verrou = true;
+        const choix = $('reponses').querySelector('input:checked');
+        $('champ').disabled = true;
+        for (const joker of jokers) joker.disabled = true;
+        $('btn-partir').hidden = true;
+        $('btn-valider').textContent = 'Réflexion en cours…';
+        setTimeout(() => reveler(choix), sansAnimation.matches ? 0 : SUSPENSE_MS);
+      }
+
+      function reveler(choix) {
+        const gagne = choix === bonne;
+        const derniere = niveau === GAINS.length - 1;
+        bonne.parentElement.dataset.etat = 'juste';
+        if (!gagne) choix.parentElement.dataset.etat = 'faux';
+
+        $('verdict').className = `mt-5 p-5 border ${gagne ? 'bg-ok-bg border-ok text-ok' : 'bg-error-bg border-error text-error'}`;
+        if (gagne) {
+          $('verdict-titre').textContent = `Bonne réponse : ${tokens(GAINS[niveau])}.`;
+        } else {
+          ecrire($('verdict-titre'), `Mauvaise réponse. Il fallait choisir : ${question().r[0]}`);
+        }
+        ecrire($('verdict-texte'), question().info);
+        $('verdict').hidden = false;
+        $('jokers').hidden = true;
+        $('indice').textContent = '';
+
+        dessinerEchelle(gagne ? niveau + 1 : niveau, gagne ? -1 : niveau);
+        const suite = $('btn-suite');
+        suite.textContent = gagne && !derniere ? 'Question suivante' : 'Voir le résultat';
+        suite.onclick = () => {
+          if (!gagne) return finir('erreur');
+          if (derniere) return finir('million');
+          niveau++;
+          poser();
+        };
+        $('btn-valider').hidden = true;
+        suite.hidden = false;
+        suite.focus();
+      }
+
+      function finir(issue) {
+        const palier = PALIERS.filter((i) => i < niveau).pop();
+        const garde = palier === undefined ? 0 : GAINS[palier];
+        const fins = {
+          million: ['1\u00a0000\u00a0000 de tokens. De quoi renommer une variable.',
+            'Dix sur dix. Vous n\'avez toujours pas trouvé votre page, mais quelle carrière.'],
+          depart: [`Vous repartez avec ${tokens(GAINS[niveau - 1] ?? 0)}.`,
+            'Savoir quand s\'arrêter, c\'est aussi une compétence d\'ingénieur.'],
+          erreur: garde
+            ? [`Contexte perdu : il vous reste ${tokens(garde)}.`,
+              'Vous revenez à votre dernier checkpoint. Le reste a été compacté, sans résumé.']
+            : ['Contexte perdu : il vous reste 0 token.',
+              'Aucun checkpoint atteint. Il va falloir réfléchir sans assistance.'],
+        };
+        [$('fin-titre').textContent, $('fin-texte').textContent] = fins[issue];
+        dessinerEchelle(issue === 'million' ? GAINS.length : issue === 'depart' ? niveau : (palier ?? -1) + 1, -1);
+        montrer('vue-fin');
+        $('fin-titre').focus({ preventScroll: true });
+        if ($('fin-titre').getBoundingClientRect().top < 80) $('jeu').scrollIntoView();
+      }
+
+      $('btn-jouer').addEventListener('click', demarrer);
+      $('btn-rejouer').addEventListener('click', demarrer);
+      $('btn-partir').addEventListener('click', () => { if (!verrou) finir('depart'); });
+      $('vue-question').addEventListener('submit', valider);
+      for (const joker of jokers) joker.addEventListener('click', () => utiliserJoker(joker));
+
+      dessinerEchelle(0, -1);
+      $('jeu').hidden = false;
+    })();
   </script>
 
 </body>
